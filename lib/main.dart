@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 const apiBaseUrl = String.fromEnvironment(
   'NOVA_API_BASE_URL',
@@ -11,9 +12,14 @@ const apiBaseUrl = String.fromEnvironment(
 const brandColor = Color(0xFF6556D8);
 const inkColor = Color(0xFF25223A);
 const pageColor = Color(0xFFF8F7FC);
+final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.light);
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  appThemeMode.value = prefs.getBool('dark_mode') == true
+      ? ThemeMode.dark
+      : ThemeMode.light;
   runApp(const NovaApp());
 }
 
@@ -23,51 +29,94 @@ class NovaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = ColorScheme.fromSeed(seedColor: brandColor);
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Nova AI',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: colors.copyWith(
-          primary: brandColor,
-          surface: Colors.white,
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: appThemeMode,
+      builder: (context, mode, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'Nova AI',
+        themeMode: mode,
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: colors.copyWith(
+            primary: brandColor,
+            surface: Colors.white,
+          ),
+          scaffoldBackgroundColor: pageColor,
+          appBarTheme: const AppBarTheme(
+            backgroundColor: pageColor,
+            foregroundColor: inkColor,
+            elevation: 0,
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 16,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: const BorderSide(color: Color(0xFFEAE8F2)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: const BorderSide(color: Color(0xFFEAE8F2)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: const BorderSide(color: brandColor, width: 1.5),
+            ),
+          ),
+          snackBarTheme: SnackBarThemeData(
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
         ),
-        scaffoldBackgroundColor: pageColor,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: pageColor,
-          foregroundColor: inkColor,
-          elevation: 0,
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: brandColor,
+            brightness: Brightness.dark,
+          ),
+          scaffoldBackgroundColor: const Color(0xFF14131B),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: Color(0xFF14131B),
+            foregroundColor: Color(0xFFF4F1FF),
+            elevation: 0,
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: const Color(0xFF24222D),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 16,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: const BorderSide(color: Color(0xFF393644)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: const BorderSide(color: Color(0xFF393644)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: const BorderSide(color: brandColor, width: 1.5),
+            ),
+          ),
         ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 18,
-            vertical: 16,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: const BorderSide(color: Color(0xFFEAE8F2)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: const BorderSide(color: Color(0xFFEAE8F2)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: const BorderSide(color: brandColor, width: 1.5),
-          ),
-        ),
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
+        home: const ChatsPage(),
       ),
-      home: const ChatsPage(),
     );
   }
+}
+
+Future<void> setDarkMode(bool enabled) async {
+  appThemeMode.value = enabled ? ThemeMode.dark : ThemeMode.light;
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setBool('dark_mode', enabled);
 }
 
 class ChatsPage extends StatefulWidget {
@@ -201,7 +250,7 @@ class _ChatsPageState extends State<ChatsPage> {
         icon: const NovaMark(size: 52),
         title: const Text('About Nova AI'),
         content: const Text(
-          'A simple AI chat companion. Your chat history is saved on this device. When you chat with Nova AI, your messages are sent to Google Gemini to create a reply. Do not send passwords or other sensitive information.',
+          'Nova AI was created by Kush Tomar. Your chat history is saved on this device. When you chat with Nova AI, your messages are sent to Google Gemini to create a reply. Do not send passwords or other sensitive information.',
         ),
         actions: [
           FilledButton(
@@ -229,8 +278,10 @@ class _ChatsPageState extends State<ChatsPage> {
               children: [
                 Text(
                   'Nova AI',
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w800, color: inkColor),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
                 Text(
                   'Your everyday AI companion',
@@ -256,9 +307,28 @@ class _ChatsPageState extends State<ChatsPage> {
             tooltip: 'More options',
             onSelected: (value) {
               if (value == 'about') showAbout();
+              if (value == 'theme') {
+                setDarkMode(appThemeMode.value != ThemeMode.dark);
+              }
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
+                value: 'theme',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    appThemeMode.value == ThemeMode.dark
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                  ),
+                  title: Text(
+                    appThemeMode.value == ThemeMode.dark
+                        ? 'Light mode'
+                        : 'Dark mode',
+                  ),
+                ),
+              ),
+              const PopupMenuItem(
                 value: 'about',
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -297,7 +367,7 @@ class _ChatsPageState extends State<ChatsPage> {
                       searchOpen ? 'Search results' : 'Your conversations',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: inkColor,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -326,6 +396,14 @@ class _ChatsPageState extends State<ChatsPage> {
                               ?.copyWith(color: Colors.blueGrey.shade600),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+                    Center(
+                      child: Text(
+                        'Nova AI made by Kush Tomar',
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: Colors.blueGrey.shade500),
+                      ),
                     ),
                   ],
                 ),
@@ -444,10 +522,12 @@ class _ChatsPageState extends State<ChatsPage> {
         return Card(
           margin: EdgeInsets.zero,
           elevation: 0,
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: Color(0xFFEAE8F2)),
+            side: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
           ),
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(
@@ -473,8 +553,8 @@ class _ChatsPageState extends State<ChatsPage> {
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: inkColor,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -515,16 +595,23 @@ class _ChatsPageState extends State<ChatsPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 42),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
         children: [
-          Icon(Icons.forum_outlined, size: 42, color: Colors.blueGrey.shade300),
+          Icon(
+            Icons.forum_outlined,
+            size: 42,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'No chats found',
-            style: TextStyle(fontWeight: FontWeight.w700, color: inkColor),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
           ),
           const SizedBox(height: 5),
           Text(
@@ -549,9 +636,11 @@ class ChatPage extends StatefulWidget {
 class _ChatPageState extends State<ChatPage> {
   final TextEditingController input = TextEditingController();
   final ScrollController scrollController = ScrollController();
+  final stt.SpeechToText speech = stt.SpeechToText();
   late final List<String> messages;
   bool isLoading = true;
   bool isReplying = false;
+  bool isListening = false;
 
   String get storageKey {
     final name = widget.name;
@@ -567,9 +656,54 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
+    speech.stop();
     input.dispose();
     scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> toggleVoiceInput() async {
+    if (speech.isListening) {
+      await speech.stop();
+      if (mounted) setState(() => isListening = false);
+      return;
+    }
+    final available = await speech.initialize(
+      onStatus: (status) {
+        if (mounted) setState(() => isListening = status == 'listening');
+      },
+      onError: (_) {
+        if (mounted) {
+          setState(() => isListening = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Voice input is not available in this browser.'),
+            ),
+          );
+        }
+      },
+    );
+    if (!available) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Allow microphone access to use voice input.'),
+          ),
+        );
+      }
+      return;
+    }
+    if (mounted) setState(() => isListening = true);
+    await speech.listen(
+      onResult: (result) {
+        input.value = TextEditingValue(
+          text: result.recognizedWords,
+          selection: TextSelection.collapsed(
+            offset: result.recognizedWords.length,
+          ),
+        );
+      },
+    );
   }
 
   Future<void> loadMessages() async {
@@ -723,8 +857,8 @@ class _ChatPageState extends State<ChatPage> {
               children: [
                 Text(
                   widget.name,
-                  style: const TextStyle(
-                    color: inkColor,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -800,8 +934,10 @@ class _ChatPageState extends State<ChatPage> {
             Text(
               'Hello, I’m Nova.',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(color: inkColor, fontWeight: FontWeight.w800),
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -862,6 +998,13 @@ class _ChatPageState extends State<ChatPage> {
               ),
             ),
             const SizedBox(width: 8),
+            IconButton(
+              tooltip: isListening ? 'Stop voice input' : 'Speak a message',
+              onPressed: isLoading || isReplying ? null : toggleVoiceInput,
+              color: isListening ? Colors.red : brandColor,
+              icon: Icon(isListening ? Icons.mic : Icons.mic_none),
+            ),
+            const SizedBox(width: 4),
             IconButton.filled(
               tooltip: 'Send message',
               onPressed: isLoading || isReplying ? null : send,
@@ -951,7 +1094,9 @@ class _MessageBubble extends StatelessWidget {
                     vertical: 13,
                   ),
                   decoration: BoxDecoration(
-                    color: isAI ? Colors.white : brandColor,
+                    color: isAI
+                        ? Theme.of(context).colorScheme.surface
+                        : brandColor,
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(20),
                       topRight: const Radius.circular(20),
@@ -959,7 +1104,9 @@ class _MessageBubble extends StatelessWidget {
                       bottomRight: Radius.circular(isAI ? 20 : 5),
                     ),
                     border: isAI
-                        ? Border.all(color: const Color(0xFFEAE8F2))
+                        ? Border.all(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          )
                         : null,
                     boxShadow: [
                       BoxShadow(
@@ -972,7 +1119,9 @@ class _MessageBubble extends StatelessWidget {
                   child: SelectableText(
                     displayText,
                     style: TextStyle(
-                      color: isAI ? inkColor : Colors.white,
+                      color: isAI
+                          ? Theme.of(context).colorScheme.onSurface
+                          : Colors.white,
                       height: 1.42,
                       fontSize: 15,
                     ),
@@ -1046,8 +1195,8 @@ class _SuggestionChip extends StatelessWidget {
       avatar: Icon(icon, size: 17, color: brandColor),
       label: Text(label),
       onPressed: onTap,
-      backgroundColor: Colors.white,
-      side: const BorderSide(color: Color(0xFFEAE8F2)),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     );
   }
